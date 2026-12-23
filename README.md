@@ -2,6 +2,7 @@
 
 <p>
   <a href="https://github.com/ZaperMaster/limpiador-metadatos/actions/workflows/tests.yml"><img alt="Tests" src="https://img.shields.io/github/actions/workflow/status/ZaperMaster/limpiador-metadatos/tests.yml?branch=main&style=flat-square&label=tests"></a>
+  <a href="https://github.com/ZaperMaster/limpiador-metadatos/releases/latest"><img alt="Descargar" src="https://img.shields.io/github/v/release/ZaperMaster/limpiador-metadatos?style=flat-square&label=Descargar&color=0f766e"></a>
   <img alt="Python" src="https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white">
   <img alt="pypdf" src="https://img.shields.io/badge/pypdf-B30B00?style=flat-square">
   <img alt="pytest" src="https://img.shields.io/badge/pytest-0A9EDC?style=flat-square&logo=pytest&logoColor=white">
@@ -53,6 +54,21 @@ En imágenes:
 - Presencia de bloques XMP e IPTC/Photoshop (avisa de que existen, sin interpretar su contenido).
 
 ## Instalación y uso
+
+### Windows, sin instalar Python
+
+1. Descarga el `.zip` de la [última versión](https://github.com/ZaperMaster/limpiador-metadatos/releases/latest) y
+   descomprímelo.
+2. Abre PowerShell en esa carpeta y ejecuta `.\limpiar.exe` con la ruta de tus archivos:
+
+```powershell
+.\limpiar.exe C:\fotos\playa.jpg C:\documentos\informe.docx
+```
+
+Es un programa de terminal: con doble clic no se abre ninguna ventana. El ejecutable no está firmado, así que
+Windows puede mostrar un aviso de SmartScreen; en cada versión se publica el SHA-256 del `.zip` para comprobar la descarga.
+
+### Con Python
 
 Necesitas Python 3.10 o superior. En PowerShell:
 
