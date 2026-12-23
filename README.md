@@ -43,6 +43,12 @@ Se conservan la orientación, para que la foto no aparezca girada, y el perfil d
 
 **El original no se toca** y nunca se sobrescribe un archivo existente.
 
+### ¿Por qué la copia pesa casi lo mismo?
+
+Los metadatos suelen ocupar unos pocos KB y el resto es la propia imagen, que se conserva sin recomprimir. La
+diferencia es mayor si el archivo llevaba una miniatura o un vídeo. Algún PDF puede crecer un poco, porque se vuelve
+a escribir entero. La ventana muestra el peso de cada copia y la diferencia con el original.
+
 ## Qué muestra
 
 En imágenes:
@@ -60,7 +66,8 @@ En imágenes:
 1. Descarga el `.zip` de la [última versión](https://github.com/ZaperMaster/limpiador-metadatos/releases/latest) y
    descomprímelo.
 2. Abre `Limpiador de metadatos.exe` y arrastra tus archivos a la ventana, o pulsa «Elegir archivos…».
-3. Recoge las copias en la carpeta `limpias`, que se crea junto a cada original.
+3. Recoge las copias en la carpeta `limpias`, que se crea junto a cada original. Con «Cambiar carpeta…» puedes
+   guardarlas todas en la que elijas.
 
 Marca «Solo ver los metadatos, sin crear copias» si solo quieres saber qué esconde un archivo.
 
