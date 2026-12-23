@@ -62,7 +62,7 @@ def _leer(origen: Path | io.BytesIO) -> dict[str, str]:
         ValueError,
         Image.DecompressionBombError,
     ) as error:
-        raise ErrorLectura("No es una imagen compatible o está dañada") from error
+        raise ErrorLectura("No es un archivo compatible o está dañado") from error
 
 
 def _extraer(imagen: Image.Image) -> dict[str, str]:
@@ -71,7 +71,7 @@ def _extraer(imagen: Image.Image) -> dict[str, str]:
 
     for origen in (exif, exif.get_ifd(IFD_EXIF)):
         for etiqueta, nombre in ETIQUETAS.items():
-            texto = _a_texto(origen.get(etiqueta))
+            texto = a_texto(origen.get(etiqueta))
             if texto:
                 datos[nombre] = texto
 
@@ -82,9 +82,9 @@ def _extraer(imagen: Image.Image) -> dict[str, str]:
     # Los PNG guardan textos libres (Author, Comment...) fuera del EXIF.
     for clave, valor in getattr(imagen, "text", {}).items():
         if clave not in BLOQUES:
-            datos[f"Texto PNG ({_a_texto(clave)})"] = _a_texto(valor)
+            datos[f"Texto PNG ({a_texto(clave)})"] = a_texto(valor)
 
-    comentario = _a_texto(imagen.info.get("comment"))
+    comentario = a_texto(imagen.info.get("comment"))
     if comentario:
         datos["Comentario"] = comentario
 
@@ -110,10 +110,10 @@ def _coordenadas(gps: dict) -> str | None:
 def _a_decimal(valores, referencia, negativa: str) -> float:
     grados, minutos, segundos = (float(valor) for valor in valores)
     decimal = grados + minutos / 60 + segundos / 3600
-    return -decimal if _a_texto(referencia).upper() == negativa else decimal
+    return -decimal if a_texto(referencia).upper() == negativa else decimal
 
 
-def _a_texto(valor) -> str:
+def a_texto(valor) -> str:
     """Normaliza un valor y quita caracteres de control.
 
     Los metadatos no son de confianza: sin este filtro, una imagen podría

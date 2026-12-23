@@ -9,7 +9,6 @@ import io
 import re
 import struct
 import zlib
-from pathlib import Path
 
 from PIL import Image, ImageChops, ImageSequence
 
@@ -39,35 +38,6 @@ class ErrorLimpieza(Exception):
     """No se ha podido crear una copia limpia y verificada."""
 
 
-def limpiar_archivo(ruta: str | Path, carpeta: str | Path) -> Path:
-    """Guarda en `carpeta` una copia sin metadatos y devuelve su ruta.
-
-    Nunca modifica el original ni sobrescribe archivos existentes.
-    """
-    ruta = Path(ruta)
-    if not ruta.is_file():
-        raise ErrorLectura(f"No existe el archivo: {ruta}")
-    if ruta.stat().st_size > MAX_BYTES:
-        raise ErrorLimpieza(f"El archivo supera el máximo de {MAX_BYTES // 1024**2} MB: {ruta}")
-
-    limpio = limpiar_contenido(ruta.read_bytes())
-
-    destino = Path(carpeta) / ruta.name
-    destino.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        # "x" falla si el destino existe, también si es el propio original.
-        archivo = destino.open("xb")
-    except FileExistsError as error:
-        raise ErrorLimpieza(f"Ya existe, no se sobrescribe: {destino}") from error
-    try:
-        with archivo:
-            archivo.write(limpio)
-    except OSError:
-        destino.unlink(missing_ok=True)
-        raise
-    return destino
-
-
 def limpiar_contenido(contenido: bytes) -> bytes:
     """Devuelve la imagen sin metadatos, ya verificada."""
     leer_contenido(contenido)  # Rechaza lo que no sea una imagen compatible.
@@ -84,6 +54,17 @@ def limpiar_contenido(contenido: bytes) -> bytes:
         Image.DecompressionBombError,
     ) as error:
         raise ErrorLimpieza(f"No se ha podido limpiar la imagen: {error}") from error
+    return limpio
+
+
+def limpiar_jpeg_incrustado(contenido: bytes) -> bytes:
+    """Limpia un JPEG de un PDF, cuyos visores ignoran la orientación del EXIF."""
+    try:
+        limpio = _filtrar_jpeg(contenido, b"")
+        _verificar(contenido, limpio)
+    except (OSError, SyntaxError, ValueError, IndexError, struct.error, ErrorLectura,
+            Image.DecompressionBombError) as error:  # fmt: skip
+        raise ErrorLimpieza(f"No se ha podido limpiar una imagen: {error}") from error
     return limpio
 
 

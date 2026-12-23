@@ -4,8 +4,9 @@ import argparse
 import sys
 
 from limpiador import __version__
-from limpiador.imagenes import ErrorLectura, leer_metadatos
-from limpiador.limpieza import ErrorLimpieza, limpiar_archivo
+from limpiador.archivos import analizar_archivo, limpiar_archivo
+from limpiador.imagenes import ErrorLectura
+from limpiador.limpieza import ErrorLimpieza
 
 
 def main(argumentos: list[str] | None = None) -> int:
@@ -16,9 +17,9 @@ def main(argumentos: list[str] | None = None) -> int:
 
     parser = argparse.ArgumentParser(
         prog="limpiar",
-        description="Guarda copias sin metadatos de fotos JPEG, PNG y WebP.",
+        description="Guarda copias sin metadatos de fotos (JPEG, PNG, WebP), PDF, Word y Excel.",
     )
-    parser.add_argument("archivos", nargs="+", help="imágenes que se van a procesar")
+    parser.add_argument("archivos", nargs="+", help="archivos que se van a procesar")
     accion = parser.add_mutually_exclusive_group()
     accion.add_argument(
         "--ver", action="store_true", help="solo muestra los metadatos, sin crear copias"
@@ -35,18 +36,22 @@ def main(argumentos: list[str] | None = None) -> int:
     codigo = 0
     for archivo in opciones.archivos:
         try:
-            datos = leer_metadatos(archivo)
-            copia = None if opciones.ver else limpiar_archivo(archivo, opciones.salida)
+            if opciones.ver:
+                copia, resultado = None, analizar_archivo(archivo)
+            else:
+                copia, resultado = limpiar_archivo(archivo, opciones.salida)
         except (ErrorLectura, ErrorLimpieza, OSError) as error:
             print(f"Error en {archivo}: {error}", file=sys.stderr)
             codigo = 1
             continue
 
         print(archivo)
-        if not datos:
+        if not resultado.datos:
             print("  No se han encontrado metadatos sensibles conocidos.")
-        for nombre, valor in datos.items():
+        for nombre, valor in resultado.datos.items():
             print(f"  {nombre}: {valor}")
+        for aviso in resultado.avisos:
+            print(f"  Aviso: {aviso}")
         if copia:
             print(f"  -> Copia limpia y verificada: {copia}")
     return codigo

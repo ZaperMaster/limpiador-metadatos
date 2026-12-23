@@ -8,9 +8,10 @@ import pytest
 from PIL import Image, ImageCms
 from PIL.PngImagePlugin import PngInfo
 
+from limpiador.archivos import limpiar_archivo
 from limpiador.cli import main
 from limpiador.imagenes import ErrorLectura, leer_contenido, leer_metadatos
-from limpiador.limpieza import ErrorLimpieza, limpiar_archivo, limpiar_contenido
+from limpiador.limpieza import ErrorLimpieza, limpiar_contenido
 
 FORMATOS = ["JPEG", "PNG", "WEBP"]
 SECRETO = b"SECRETO"
@@ -146,7 +147,7 @@ def test_no_toca_el_original_ni_sobrescribe(tmp_path):
     foto.write_bytes(crear("JPEG"))
     antes = foto.read_bytes()
 
-    copia = limpiar_archivo(foto, tmp_path / "limpias")
+    copia, _ = limpiar_archivo(foto, tmp_path / "limpias")
     assert leer_metadatos(copia) == {}
     for carpeta in (tmp_path / "limpias", tmp_path):
         with pytest.raises(ErrorLimpieza, match="Ya existe"):
@@ -155,7 +156,7 @@ def test_no_toca_el_original_ni_sobrescribe(tmp_path):
 
 
 def test_archivo_demasiado_grande(tmp_path, monkeypatch):
-    monkeypatch.setattr("limpiador.limpieza.MAX_BYTES", 10)
+    monkeypatch.setattr("limpiador.archivos.MAX_BYTES", 10)
     foto = tmp_path / "foto.jpg"
     foto.write_bytes(crear("JPEG"))
     with pytest.raises(ErrorLimpieza, match="supera"):
