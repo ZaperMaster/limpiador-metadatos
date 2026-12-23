@@ -9,13 +9,13 @@
   <img alt="Licencia MIT" src="https://img.shields.io/badge/licencia-MIT-green?style=flat-square">
 </p>
 
-Una foto puede revelar dónde vives; un documento, quién lo escribió y en qué carpeta lo guarda. Esta herramienta de línea de comandos
-enseña esos datos ocultos y guarda una copia sin ellos, lista para compartir. Funciona en tu equipo, sin enviar
-nada a internet.
+Una foto puede revelar dónde vives; un documento, quién lo escribió y en qué carpeta lo guarda. Arrastra tus archivos a la
+ventana y este programa te enseña esos datos ocultos y guarda una copia sin ellos, lista para compartir. Funciona en
+tu equipo, sin enviar nada a internet, y también se puede usar desde la terminal.
 
 Funciona con **JPEG, PNG, WebP, PDF, Word (`.docx`) y Excel (`.xlsx`)**.
 
-![Salida del comando con los metadatos de una foto de ejemplo](docs/captura.png)
+![Ventana con los metadatos encontrados en dos archivos de ejemplo y sus copias limpias](docs/ventana.png)
 
 ## Cómo limpia
 
@@ -59,14 +59,20 @@ En imágenes:
 
 1. Descarga el `.zip` de la [última versión](https://github.com/ZaperMaster/limpiador-metadatos/releases/latest) y
    descomprímelo.
-2. Abre PowerShell en esa carpeta y ejecuta `.\limpiar.exe` con la ruta de tus archivos:
+2. Abre `Limpiador de metadatos.exe` y arrastra tus archivos a la ventana, o pulsa «Elegir archivos…».
+3. Recoge las copias en la carpeta `limpias`, que se crea junto a cada original.
+
+Marca «Solo ver los metadatos, sin crear copias» si solo quieres saber qué esconde un archivo.
+
+El `.zip` incluye también `limpiar.exe`, la versión para la terminal:
 
 ```powershell
 .\limpiar.exe C:\fotos\playa.jpg C:\documentos\informe.docx
 ```
 
-Es un programa de terminal: con doble clic no se abre ninguna ventana. El ejecutable no está firmado, así que
-Windows puede mostrar un aviso de SmartScreen; en cada versión se publica el SHA-256 del `.zip` para comprobar la descarga.
+![Salida del comando con los metadatos de una foto de ejemplo](docs/captura.png)
+
+Los ejecutables no están firmados, así que Windows puede mostrar un aviso de SmartScreen; en cada versión se publica el SHA-256 del `.zip` para comprobar la descarga.
 
 ### Con Python
 
@@ -81,13 +87,17 @@ python -m venv .venv
 ```
 
 ```powershell
+limpiador-ventana                     # abre la ventana
 limpiar foto.jpg informe.docx         # guarda las copias en .\limpias
 limpiar foto.jpg --salida C:\copias   # elige otra carpeta
 limpiar --ver foto.jpg                # solo muestra los metadatos
 limpiar (Get-ChildItem *.jpg)         # todas las fotos de la carpeta
 ```
 
-El código de salida es `1` si algún archivo no se ha podido procesar.
+La ventana usa Tkinter, que viene con Python en Windows. Arrastrar archivos solo funciona en Windows; en otros sistemas
+se eligen con el botón.
+
+El código de salida de `limpiar` es `1` si algún archivo no se ha podido procesar.
 
 ## Tests
 
@@ -123,6 +133,7 @@ Los archivos de prueba se generan durante los tests: el repositorio no contiene 
 - [x] Fase 1: leer metadatos de imágenes.
 - [x] Fase 2: guardar una copia limpia de la imagen y verificar el resultado.
 - [x] Fase 3: PDF y documentos de Office (`.docx`, `.xlsx`).
+- [x] Fase 4: ventana para arrastrar los archivos.
 
 ## Licencia
 
