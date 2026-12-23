@@ -8,13 +8,25 @@
 </p>
 
 Una foto puede revelar dónde vives, quién la hizo y con qué cámara. Esta herramienta de línea de comandos
-enseña esos datos ocultos antes de que compartas el archivo. Funciona en tu equipo, sin enviar nada a internet.
+enseña esos datos ocultos y guarda una copia sin ellos, lista para compartir. Funciona en tu equipo, sin enviar
+nada a internet.
 
-> **En desarrollo.** Esta primera fase **solo muestra** los metadatos de imágenes; **todavía no los elimina**.
+> **En desarrollo.** De momento funciona con imágenes; faltan los PDF y los documentos de Office.
 
 ![Salida del comando con los metadatos de una foto de ejemplo](docs/captura.png)
 
-## Qué detecta
+## Cómo limpia
+
+- **Sin perder calidad:** quita los metadatos de la estructura del archivo, sin recomprimir la imagen.
+- **Lista de lo permitido:** solo conserva los bloques necesarios para ver la foto. Todo lo demás se descarta,
+  aunque sea desconocido: EXIF, XMP, IPTC, comentarios, miniaturas y datos añadidos al final, como el vídeo de
+  las fotos en movimiento.
+- **Verificación:** antes de guardar, comprueba que no quedan metadatos y que los píxeles son idénticos.
+- **El original no se toca** y nunca se sobrescribe un archivo existente.
+
+Se conservan la orientación, para que la foto no aparezca girada, y el perfil de color.
+
+## Qué muestra
 
 En imágenes JPEG, PNG y WebP:
 
@@ -33,10 +45,17 @@ git clone https://github.com/ZaperMaster/limpiador-metadatos.git
 cd limpiador-metadatos
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e ".[dev]"
-.\.venv\Scripts\limpiar.exe --ver foto.jpg
+.\.venv\Scripts\Activate.ps1
 ```
 
-Puedes pasar varios archivos a la vez. El código de salida es `1` si alguno no se ha podido leer.
+```powershell
+limpiar foto.jpg                      # guarda la copia en .\limpias
+limpiar foto.jpg --salida C:\copias   # elige otra carpeta
+limpiar --ver foto.jpg                # solo muestra los metadatos
+limpiar (Get-ChildItem *.jpg)         # todas las fotos de la carpeta
+```
+
+El código de salida es `1` si algún archivo no se ha podido procesar.
 
 ## Tests
 
@@ -58,13 +77,15 @@ Las imágenes de prueba se generan durante los tests: el repositorio no contiene
 
 - Lo que se ve en la propia imagen: caras, matrículas, carteles o documentos.
 - Marcas de agua, esteganografía o la identificación de la cámara por el ruido del sensor.
-- Etiquetas propias de cada fabricante (*MakerNote*) y otros campos poco comunes. Que no aparezca nada
-  **no garantiza** que el archivo esté limpio. Para un análisis exhaustivo, usa [ExifTool](https://exiftool.org/).
+- El nombre del archivo, que se mantiene en la copia, y el perfil de color, que puede dar pistas del dispositivo.
+- `--ver` no muestra las etiquetas propias de cada fabricante (*MakerNote*) ni otros campos poco comunes, aunque
+  la limpieza sí los elimina. Para un análisis exhaustivo, usa [ExifTool](https://exiftool.org/).
+- Formatos distintos de JPEG, PNG y WebP. HEIC, el habitual del iPhone, no es compatible.
 
 ## Hoja de ruta
 
 - [x] Fase 1: leer metadatos de imágenes.
-- [ ] Fase 2: guardar una copia limpia de la imagen y verificar el resultado.
+- [x] Fase 2: guardar una copia limpia de la imagen y verificar el resultado.
 - [ ] Fase 3: PDF y documentos de Office (`.docx`, `.xlsx`).
 
 ## Licencia
