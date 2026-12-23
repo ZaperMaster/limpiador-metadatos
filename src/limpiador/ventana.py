@@ -33,19 +33,44 @@ class Fila:
     estado: str
     detalles: list[str] = field(default_factory=list)
     copia: Path | None = None
+    peso: str = ""
     error: bool = False
 
 
-def procesar(ruta: str, solo_ver: bool) -> Fila:
-    """Limpia o analiza un archivo. La copia va a `limpias`, junto al original."""
+def _tamano(cantidad: int) -> str:
+    valor, unidad = float(cantidad), "B"
+    for siguiente in ("KB", "MB"):
+        if valor < 1024:
+            break
+        valor, unidad = valor / 1024, siguiente
+    return f"{cantidad} B" if unidad == "B" else f"{valor:.1f} {unidad}".replace(".", ",")
+
+
+def comparar_peso(antes: int, despues: int) -> str:
+    """Peso de la copia y diferencia con el original, p. ej. «1,2 MB (−14,0 KB)»."""
+    if antes == despues:
+        return f"{_tamano(despues)} (igual)"
+    signo = "−" if despues < antes else "+"
+    return f"{_tamano(despues)} ({signo}{_tamano(abs(antes - despues))})"
+
+
+def procesar(ruta: str, solo_ver: bool, carpeta: Path | None = None) -> Fila:
+    """Limpia o analiza un archivo.
+
+    La copia va a `carpeta` o, si no se indica, a `limpias`, junto al original.
+    """
     archivo = Path(ruta)
     if archivo.is_dir():
         return Fila(archivo.name, "Es una carpeta: arrastra los archivos", error=True)
     try:
         if solo_ver:
-            copia, resultado = None, analizar_archivo(archivo)
+            copia, peso, resultado = None, "", analizar_archivo(archivo)
         else:
-            copia, resultado = limpiar_archivo(archivo, archivo.parent / CARPETA)
+            # En una carpeta común pueden coincidir nombres de archivos distintos.
+            copia, resultado = limpiar_archivo(
+                archivo, carpeta or archivo.parent / CARPETA, numerar=carpeta is not None
+            )
+            peso = comparar_peso(archivo.stat().st_size, copia.stat().st_size)
     except (ErrorLectura, ErrorLimpieza, OSError) as error:
         return Fila(archivo.name, str(error), error=True)
     except Exception as error:  # Un archivo dañado no debe detener a los demás.
@@ -59,7 +84,7 @@ def procesar(ruta: str, solo_ver: bool) -> Fila:
         estado = "Contiene metadatos"
     else:
         estado = "Sin metadatos sensibles conocidos"
-    return Fila(archivo.name, estado, detalles, copia)
+    return Fila(archivo.name, estado, detalles, copia, peso)
 
 
 class Ventana:
@@ -72,6 +97,7 @@ class Ventana:
         self.cerrando = threading.Event()
         self.pendientes = 0
         self.ultima_carpeta: Path | None = None
+        self.carpeta: Path | None = None  # Sin elegir, cada copia va junto a su original.
 
         self._construir()
         raiz.protocol("WM_DELETE_WINDOW", self.cerrar)
@@ -87,7 +113,7 @@ class Ventana:
             raiz.iconbitmap(default=str(ICONO))
         escala = raiz.winfo_fpixels("1i") / 96
         raiz.geometry(f"{int(760 * escala)}x{int(560 * escala)}")
-        raiz.minsize(int(520 * escala), int(400 * escala))
+        raiz.minsize(int(600 * escala), int(400 * escala))
 
         normal = font.nametofont("TkDefaultFont")
         grande = normal.copy()
@@ -114,11 +140,25 @@ class Ventana:
         self.zona.bind("<Button-1>", lambda _: self.elegir())
         ayuda = ttk.Label(
             marco,
-            text="JPEG, PNG, WebP, PDF, Word (.docx) y Excel (.xlsx). El original no se toca: "
-            f"la copia se guarda en la carpeta «{CARPETA}», junto a él.",
+            text="JPEG, PNG, WebP, PDF, Word (.docx) y Excel (.xlsx). El original no se toca.",
         )
-        ayuda.pack(fill="x", pady=(8, 12))
+        ayuda.pack(fill="x", pady=(8, 8))
         ayuda.bind("<Configure>", lambda evento: ayuda.configure(wraplength=evento.width))
+
+        fila_destino = ttk.Frame(marco)
+        fila_destino.pack(fill="x", pady=(0, 12))
+        self.boton_junto = ttk.Button(
+            fila_destino, text="Junto al original", command=self.guardar_junto, state="disabled"
+        )
+        self.boton_junto.pack(side="right", padx=(8, 0))
+        ttk.Button(
+            fila_destino, text="Cambiar carpeta…", command=self.elegir_carpeta
+        ).pack(side="right", padx=(8, 0))
+        self.destino = ttk.Label(fila_destino)
+        self.destino.pack(side="left", fill="x", expand=True)
+        self.destino.bind(
+            "<Configure>", lambda evento: self.destino.configure(wraplength=evento.width)
+        )
 
         # Los botones se colocan antes que la lista para que no desaparezcan en ventanas pequeñas.
         barra = ttk.Frame(marco)
@@ -138,11 +178,13 @@ class Ventana:
 
         lista = ttk.Frame(marco)
         lista.pack(fill="both", expand=True)
-        self.tabla = ttk.Treeview(lista, columns=("estado",), selectmode="browse")
+        self.tabla = ttk.Treeview(lista, columns=("estado", "peso"), selectmode="browse")
         self.tabla.heading("#0", text="Archivo", anchor="w")
         self.tabla.heading("estado", text="Resultado", anchor="w")
-        self.tabla.column("#0", width=int(400 * escala))
-        self.tabla.column("estado", width=int(320 * escala))
+        self.tabla.heading("peso", text="Peso de la copia", anchor="w")
+        self.tabla.column("#0", width=int(310 * escala))
+        self.tabla.column("estado", width=int(250 * escala))
+        self.tabla.column("peso", width=int(150 * escala), stretch=False)
         self.tabla.tag_configure("error", foreground="#b3261e")
         barra_lateral = ttk.Scrollbar(lista, command=self.tabla.yview)
         self.tabla.configure(yscrollcommand=barra_lateral.set)
@@ -151,6 +193,24 @@ class Ventana:
 
         if ReceptorArchivos:
             self.receptor = ReceptorArchivos(raiz.winfo_id(), self.soltados.put)
+        self.usar_carpeta(None)
+
+    def elegir_carpeta(self) -> None:
+        elegida = filedialog.askdirectory(
+            parent=self.raiz, title="Carpeta para todas las copias", initialdir=self.carpeta
+        )
+        if elegida:
+            self.usar_carpeta(Path(elegida))
+
+    def guardar_junto(self) -> None:
+        self.usar_carpeta(None)
+
+    def usar_carpeta(self, carpeta: Path | None) -> None:
+        """Guarda las próximas copias en `carpeta` o, con None, junto a cada original."""
+        self.carpeta = carpeta
+        lugar = carpeta or f"carpeta «{CARPETA}», junto a cada original"
+        self.destino.configure(text=f"Guardar copias en: {lugar}")
+        self.boton_junto.configure(state="normal" if carpeta else "disabled")
 
     def elegir(self) -> None:
         self.anadir(
@@ -167,7 +227,7 @@ class Ventana:
     def anadir(self, rutas) -> None:
         for ruta in rutas:
             self.pendientes += 1
-            self.tareas.put((ruta, self.solo_ver.get()))
+            self.tareas.put((ruta, self.solo_ver.get(), self.carpeta))
         self._actualizar_estado()
 
     def abrir_carpeta(self) -> None:
@@ -184,10 +244,10 @@ class Ventana:
 
     def _trabajar(self) -> None:
         # Este hilo no toca la ventana: Tkinter solo admite cambios desde el principal.
-        for ruta, solo_ver in iter(self.tareas.get, None):
+        for tarea in iter(self.tareas.get, None):
             if self.cerrando.is_set():
                 continue
-            self.resultados.put(procesar(ruta, solo_ver))
+            self.resultados.put(procesar(*tarea))
 
     def _recoger(self) -> None:
         while not self.soltados.empty():
@@ -199,7 +259,7 @@ class Ventana:
     def _mostrar(self, fila: Fila) -> None:
         self.pendientes -= 1
         padre = self.tabla.insert(
-            "", "end", text=fila.nombre, values=(fila.estado,), open=True,
+            "", "end", text=fila.nombre, values=(fila.estado, fila.peso), open=True,
             tags=("error",) if fila.error else (),
         )
         for detalle in fila.detalles:

@@ -67,6 +67,45 @@ def test_procesar_no_sobrescribe(foto):
     assert copia.read_bytes() == contenido
 
 
+def test_carpeta_comun_numera_los_nombres_repetidos(foto, tmp_path):
+    otra = tmp_path / "otra" / foto.name
+    otra.parent.mkdir()
+    otra.write_bytes(foto.read_bytes())
+    comun = tmp_path / "todas"
+    copias = [ventana.procesar(str(ruta), False, comun).copia for ruta in (foto, otra)]
+    assert copias == [comun / foto.name, comun / f"{foto.stem} (2).jpg"]
+    assert all(analizar_archivo(copia).datos == {} for copia in copias)
+    assert not (tmp_path / "limpias").exists()
+
+
+def test_carpeta_comun_nunca_sobrescribe_el_original(foto):
+    original = foto.read_bytes()
+    assert ventana.procesar(str(foto), False, foto.parent).copia != foto
+    assert foto.read_bytes() == original
+
+
+def test_comparar_peso():
+    assert ventana.comparar_peso(982, 692) == "692 B (−290 B)"
+    assert ventana.comparar_peso(3 * 1024**2, 2 * 1024**2) == "2,0 MB (−1,0 MB)"
+    assert ventana.comparar_peso(1000, 3048) == "3,0 KB (+2,0 KB)"
+    assert ventana.comparar_peso(50, 50) == "50 B (igual)"
+
+
+def test_elegir_y_quitar_la_carpeta(app, foto, tmp_path, monkeypatch):
+    comun = tmp_path / "todas"
+    monkeypatch.setattr(ventana.filedialog, "askdirectory", lambda **_: str(comun))
+    app.elegir_carpeta()
+    assert str(comun) in app.destino["text"]
+    monkeypatch.setattr(ventana.filedialog, "askdirectory", lambda **_: "")
+    app.elegir_carpeta()  # Cancelar conserva la carpeta elegida.
+    app.anadir([str(foto)])
+    app.guardar_junto()  # No afecta a los archivos ya añadidos.
+    app.anadir([str(foto)])
+    esperar(app)
+    assert (comun / foto.name).exists()
+    assert (foto.parent / "limpias" / foto.name).exists()
+
+
 def test_procesar_carpeta_y_archivo_no_compatible(tmp_path):
     assert "carpeta" in ventana.procesar(str(tmp_path), solo_ver=False).estado
     texto = tmp_path / "notas.txt"
@@ -127,7 +166,8 @@ def test_anadir_archivos_muestra_los_resultados(app, foto):
     esperar(app)
     filas = [app.tabla.item(fila) for fila in app.tabla.get_children()]
     assert [fila["text"] for fila in filas] == [foto.name, malo.name]
-    assert filas[0]["values"] == ["Copia limpia y verificada"]
+    assert filas[0]["values"] == ["Copia limpia y verificada", filas[0]["values"][1]]
+    assert "(−" in filas[0]["values"][1]
     assert "error" in filas[1]["tags"]
     assert (foto.parent / "limpias" / foto.name).exists()
 

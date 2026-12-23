@@ -1,5 +1,6 @@
 """Punto de entrada: reconoce el tipo de archivo y guarda la copia limpia."""
 
+from itertools import count
 from pathlib import Path
 
 from limpiador.imagenes import ErrorLectura, leer_contenido
@@ -16,10 +17,13 @@ def analizar_archivo(ruta: str | Path) -> Resultado:
     return _procesar(_leer(ruta), limpiar=False)
 
 
-def limpiar_archivo(ruta: str | Path, carpeta: str | Path) -> tuple[Path, Resultado]:
+def limpiar_archivo(
+    ruta: str | Path, carpeta: str | Path, numerar: bool = False
+) -> tuple[Path, Resultado]:
     """Guarda en `carpeta` una copia sin metadatos y devuelve su ruta.
 
-    Nunca modifica el original ni sobrescribe archivos existentes.
+    Nunca modifica el original ni sobrescribe archivos existentes. Si el nombre está
+    ocupado, da un error o, con `numerar`, guarda la copia como «nombre (2)».
     """
     resultado = _procesar(_leer(ruta), limpiar=True)
     if resultado.impedimento:
@@ -27,11 +31,16 @@ def limpiar_archivo(ruta: str | Path, carpeta: str | Path) -> tuple[Path, Result
 
     destino = Path(carpeta) / Path(ruta).name
     destino.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        # "x" falla si el destino existe, también si es el propio original.
-        archivo = destino.open("xb")
-    except FileExistsError as error:
-        raise ErrorLimpieza(f"Ya existe, no se sobrescribe: {destino}") from error
+    nombre = destino
+    for numero in count(2):
+        try:
+            # "x" falla si el destino existe, también si es el propio original.
+            archivo = destino.open("xb")
+            break
+        except FileExistsError as error:
+            if not numerar:
+                raise ErrorLimpieza(f"Ya existe, no se sobrescribe: {destino}") from error
+            destino = nombre.with_name(f"{nombre.stem} ({numero}){nombre.suffix}")
     try:
         with archivo:
             archivo.write(resultado.limpio)
