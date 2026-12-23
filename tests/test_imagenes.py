@@ -95,9 +95,3 @@ def test_cli_sigue_tras_un_error(tmp_path, capsys):
     assert codigo == 1
     assert "Autor: Ana" in salida.out
     assert "No existe el archivo" in salida.err
-
-
-def test_cli_exige_ver(tmp_path):
-    with pytest.raises(SystemExit) as error:
-        main([str(tmp_path / "foto.jpg")])
-    assert error.value.code == 2

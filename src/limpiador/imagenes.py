@@ -1,5 +1,6 @@
 """Lectura de metadatos sensibles en imágenes JPEG, PNG y WebP."""
 
+import io
 import math
 from pathlib import Path
 
@@ -43,8 +44,17 @@ def leer_metadatos(ruta: str | Path) -> dict[str, str]:
     if not ruta.is_file():
         raise ErrorLectura(f"No existe el archivo: {ruta}")
 
+    return _leer(ruta)
+
+
+def leer_contenido(contenido: bytes) -> dict[str, str]:
+    """Igual que `leer_metadatos`, con la imagen ya cargada en memoria."""
+    return _leer(io.BytesIO(contenido))
+
+
+def _leer(origen: Path | io.BytesIO) -> dict[str, str]:
     try:
-        with Image.open(ruta, formats=FORMATOS) as imagen:
+        with Image.open(origen, formats=FORMATOS) as imagen:
             return _extraer(imagen)
     except (
         OSError,
@@ -52,7 +62,7 @@ def leer_metadatos(ruta: str | Path) -> dict[str, str]:
         ValueError,
         Image.DecompressionBombError,
     ) as error:
-        raise ErrorLectura(f"No es una imagen compatible o está dañada: {ruta}") from error
+        raise ErrorLectura("No es una imagen compatible o está dañada") from error
 
 
 def _extraer(imagen: Image.Image) -> dict[str, str]:
