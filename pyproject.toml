@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "limpiador-metadatos"
-version = "1.0.0"
+version = "1.1.0"
 description = "Elimina metadatos ocultos (GPS, autor, fechas) de fotos, PDF, Word y Excel antes de compartirlos."
 readme = "README.md"
 license = { text = "MIT" }
@@ -21,6 +21,12 @@ dev = [
 
 [project.scripts]
 limpiar = "limpiador.cli:main"
+
+[project.gui-scripts]
+limpiador-ventana = "limpiador.ventana:main"
+
+[tool.setuptools.package-data]
+limpiador = ["icono.ico"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
